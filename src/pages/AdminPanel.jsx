@@ -1,1012 +1,1071 @@
-// src/pages/AdminPanel.jsx
-import React, { useState, useMemo } from "react";
-import { Navigate } from "react-router-dom";
+import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { INITIAL_PRODUCTS } from '../data/initialData';
 
-const DEFAULT_FALLBACK_IMG =
-  "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=800&q=80";
-
-const QUICK_SAMPLE_IMAGES = [
-  {
-    label: "Sement",
-    url: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80"
-  },
-  {
-    label: "G'isht",
-    url: "https://images.unsplash.com/photo-1590079015089-875baa76cc8d?auto=format&fit=crop&w=800&q=80"
-  },
-  {
-    label: "Perforator",
-    url: "https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=800&q=80"
-  },
-  {
-    label: "Armatura",
-    url: "https://images.unsplash.com/photo-1513467535987-fd81bc7d62f8?auto=format&fit=crop&w=800&q=80"
+// Безопасное извлечение текста (если поле — объект { uz, ru, en } или строка)
+const getText = (val, lang = 'uz') => {
+  if (!val) return '';
+  if (typeof val === 'string' || typeof val === 'number') return String(val);
+  if (typeof val === 'object') {
+    return val[lang] || val.uz || val.ru || val.en || Object.values(val)[0] || '';
   }
-];
+  return '';
+};
 
-const AdminPanel = ({
-  theme,
-  t,
-  lang,
-  products,
-  onAddProduct,
-  onUpdateProduct,
-  onDeleteProduct,
-  onResetProducts,
-  isAuthenticated
-}) => {
-  // Himoya: Tizimga kirmagan foydalanuvchiga admin panel umuman ko'rsatilmaydi
-  if (!isAuthenticated) {
-    return <Navigate to="/" replace />;
-  }
+const Icons = {
+  Plus: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"></line>
+      <line x1="5" y1="12" x2="19" y2="12"></line>
+    </svg>
+  ),
+  Grid: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="7" height="7"></rect>
+      <rect x="14" y="3" width="7" height="7"></rect>
+      <rect x="14" y="14" width="7" height="7"></rect>
+      <rect x="3" y="14" width="7" height="7"></rect>
+    </svg>
+  ),
+  Box: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+      <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+      <line x1="12" y1="22.08" x2="12" y2="12"></line>
+    </svg>
+  ),
+  Orders: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <path d="M16 10a4 4 0 0 1-8 0"></path>
+    </svg>
+  ),
+  Send: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="22" y1="2" x2="11" y2="13"></line>
+      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+    </svg>
+  ),
+  Layers: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+      <polyline points="2 17 12 22 22 17"></polyline>
+      <polyline points="2 12 12 17 22 12"></polyline>
+    </svg>
+  ),
+  Dollar: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="12" y1="1" x2="12" y2="23"></line>
+      <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+    </svg>
+  ),
+  TrendUp: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d4af7a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+      <polyline points="17 6 23 6 23 12"></polyline>
+    </svg>
+  ),
+  Download: () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+      <polyline points="7 10 12 15 17 10"></polyline>
+      <line x1="12" y1="15" x2="12" y2="3"></line>
+    </svg>
+  ),
+  Refresh: () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="23 4 23 10 17 10"></polyline>
+      <polyline points="1 20 1 14 7 14"></polyline>
+      <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+    </svg>
+  ),
+  Shield: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d4af7a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+    </svg>
+  ),
+  Edit: () => (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+    </svg>
+  ),
+  Trash: () => (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="3 6 5 6 21 6"></polyline>
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+    </svg>
+  ),
+  ArrowLeft: () => (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="19" y1="12" x2="5" y2="12"></line>
+      <polyline points="12 19 5 12 12 5"></polyline>
+    </svg>
+  ),
+  LogOut: () => (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+      <polyline points="16 17 21 12 16 7"></polyline>
+      <line x1="21" y1="12" x2="9" y2="12"></line>
+    </svg>
+  )
+};
 
-  const [editingId, setEditingId] = useState(null);
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [category, setCategory] = useState("Quruq aralashmalar");
-  const [image, setImage] = useState("");
-  const [description, setDescription] = useState("");
-  const [isNewYearSale, setIsNewYearSale] = useState(true);
-  const [discount, setDiscount] = useState(10);
+export default function AdminPanel({
+  products: propProducts,
+  setProducts: propSetProducts,
+  favorites = [],
+  orders: propOrders,
+  setIsAdmin,
+  lang = 'uz'
+}) {
+  const navigate = useNavigate();
 
-  const [adminSearch, setAdminSearch] = useState("");
-  const [adminCatFilter, setAdminCatFilter] = useState("ALL");
-  const [pendingDeleteId, setPendingDeleteId] = useState(null);
-  const [statusBanner, setStatusBanner] = useState("");
-
-  const copy = {
-    UZ: {
-      festiveTag: "🎄 YANGI YIL MAXSUS ADMIN REJIMI • LOCALHOST CRUD",
-      subtitle:
-        "Ibrohim_777 omboridagi barcha qurilish mollarini qo'shing, narxlarini yangilang yoki tahrirlang. Barcha o'zgarishlar avtomatik saqlanadi.",
-      statTotal: "Jami mahsulotlar",
-      statSale: "Yangi yil chegirmada",
-      statAvg: "O'rtacha narx",
-      statStatus: "Localhost Holati",
-      statOnline: "Faol (Saqlangan)",
-      previewTitle: "✨ Jonli 4D Karta Ko'rinishi",
-      previewHint: "Formani to'ldirganingizda mahsulot kartasi shu yerda jonli yangilanadi",
-      imgLabel: "Mahsulot rasmi (URL havola yoki fayl tanlang)",
-      imgPlaceholder: "https://images.unsplash.com/...",
-      uploadLocalBtn: "📁 Kompyuterdan rasm yuklash",
-      quickSamples: "Tezkor rasm:",
-      namePlaceholder: "Masalan: Sement M-500 (50 kg)",
-      pricePlaceholder: "Masalan: 48000",
-      descPlaceholder: "Mahsulotning texnik xususiyatlari va afzalliklari haqida yozing...",
-      saleToggle: "🎄 Yangi yil chegirmasini yoqish",
-      discountLabel: "Chegirma foizi (%)",
-      addSubmitBtn: "➕ Mahsulotni bazaga qo'shish",
-      updateSubmitBtn: "💾 O'zgarishlarni saqlash",
-      inventoryTitle: "📦 Ombordagi Mahsulotlar Ro'yxati",
-      searchAdminPlaceholder: "Admin bazasidan qidirish...",
-      editBtn: "Tahrirlash",
-      deleteBtn: "O'chirish",
-      confirmDelText: "O'chirishni tasdiqlaysizmi?",
-      yesDel: "Ha, o'chirish",
-      noDel: "Yo'q",
-      resetDbBtn: "🔄 Boshlang'ich bazani tiklash",
-      msgAdded: "✅ Yangi mahsulot muvaffaqiyatli qo'shildi!",
-      msgUpdated: "✅ Mahsulot ma'lumotlari yangilandi!",
-      msgDeleted: "🗑️ Mahsulot bazadan o'chirildi!",
-      msgReset: "🔄 Boshlang'ich mahsulotlar bazasi qayta tiklandi!",
-      noItems: "Ushbu filtr bo'yicha mahsulot topilmadi."
-    },
-    RU: {
-      festiveTag: "🎄 НОВОГОДНИЙ АДМИН-РЕЖИМ • LOCALHOST CRUD",
-      subtitle:
-        "Добавляйте, редактируйте и удаляйте строительные материалы склада Ibrohim_777. Все изменения мгновенно сохраняются.",
-      statTotal: "Всего товаров",
-      statSale: "По новогодней скидке",
-      statAvg: "Средняя цена",
-      statStatus: "Статус Localhost",
-      statOnline: "Активен (Сохранено)",
-      previewTitle: "✨ Живой 4D Предпросмотр Карточки",
-      previewHint: "Карточка товара обновляется в реальном времени при заполнении формы",
-      imgLabel: "Фото товара (URL ссылка или выбор файла)",
-      imgPlaceholder: "https://images.unsplash.com/...",
-      uploadLocalBtn: "📁 Загрузить фото с ПК",
-      quickSamples: "Быстрые фото:",
-      namePlaceholder: "Например: Цемент М-500 (50 кг)",
-      pricePlaceholder: "Например: 48000",
-      descPlaceholder: "Опишите технические характеристики и преимущества товара...",
-      saleToggle: "🎄 Включить новогоднюю скидку",
-      discountLabel: "Процент скидки (%)",
-      addSubmitBtn: "➕ Добавить товар в базу",
-      updateSubmitBtn: "💾 Сохранить изменения",
-      inventoryTitle: "📦 Список Товаров на Складе",
-      searchAdminPlaceholder: "Поиск по базе админа...",
-      editBtn: "Изменить",
-      deleteBtn: "Удалить",
-      confirmDelText: "Подтвердить удаление?",
-      yesDel: "Да, удалить",
-      noDel: "Нет",
-      resetDbBtn: "🔄 Восстановить базовый каталог",
-      msgAdded: "✅ Новый товар успешно добавлен!",
-      msgUpdated: "✅ Данные товара обновлены!",
-      msgDeleted: "🗑️ Товар удален из базы!",
-      msgReset: "🔄 Базовый каталог успешно восстановлен!",
-      noItems: "По данному фильтру товары не найдены."
-    },
-    EN: {
-      festiveTag: "🎄 NEW YEAR ADMIN MODE • LOCALHOST CRUD",
-      subtitle:
-        "Add, edit, or remove construction materials in Ibrohim_777 inventory. All changes persist automatically.",
-      statTotal: "Total Products",
-      statSale: "On New Year Sale",
-      statAvg: "Average Price",
-      statStatus: "Localhost Status",
-      statOnline: "Active (Saved)",
-      previewTitle: "✨ Live 4D Card Preview",
-      previewHint: "The product card updates live as you fill out the form",
-      imgLabel: "Product Image (URL link or local file)",
-      imgPlaceholder: "https://images.unsplash.com/...",
-      uploadLocalBtn: "📁 Upload Local Image",
-      quickSamples: "Sample photos:",
-      namePlaceholder: "e.g., Cement M-500 (50 kg)",
-      pricePlaceholder: "e.g., 48000",
-      descPlaceholder: "Write technical specs and key benefits of the product...",
-      saleToggle: "🎄 Enable New Year Sale Badge",
-      discountLabel: "Discount Percentage (%)",
-      addSubmitBtn: "➕ Add Product to Inventory",
-      updateSubmitBtn: "💾 Save Product Changes",
-      inventoryTitle: "📦 Warehouse Product Inventory",
-      searchAdminPlaceholder: "Search admin inventory...",
-      editBtn: "Edit",
-      deleteBtn: "Delete",
-      confirmDelText: "Confirm delete?",
-      yesDel: "Yes, Delete",
-      noDel: "No",
-      resetDbBtn: "🔄 Restore Default Catalog",
-      msgAdded: "✅ New product successfully added!",
-      msgUpdated: "✅ Product details updated!",
-      msgDeleted: "🗑️ Product removed from inventory!",
-      msgReset: "🔄 Default product catalog restored!",
-      noItems: "No products match this filter."
+  const [localProducts, setLocalProducts] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ibrohim_products');
+      const parsed = saved ? JSON.parse(saved) : null;
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : (INITIAL_PRODUCTS || []);
+    } catch {
+      return INITIAL_PRODUCTS || [];
     }
-  }[lang];
+  });
 
-  const categoryOptions = [
-    "Quruq aralashmalar",
-    "G'isht va bloklar",
-    "Elektr asboblar",
-    "Metall prokat",
-    "Bo'yoq va laklar",
-    "Tom yopish",
-    "Santexnika va quvurlar"
-  ];
+  const products = Array.isArray(propProducts) ? propProducts : localProducts;
+
+  const updateProducts = (newList) => {
+    if (typeof propSetProducts === 'function') propSetProducts(newList);
+    setLocalProducts(newList);
+    localStorage.setItem('ibrohim_products', JSON.stringify(newList));
+  };
+
+  const [localOrders] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ibrohim_orders');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const orders = Array.isArray(propOrders) ? propOrders : localOrders;
+
+  const [tgConfig, setTgConfig] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ibrohim_tg_config');
+      return saved ? JSON.parse(saved) : { token: '', chatId: '', active: false };
+    } catch {
+      return { token: '', chatId: '', active: false };
+    }
+  });
+
+  const [activeTab, setActiveTab] = useState('analytics');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [toast, setToast] = useState('');
+
+  const [formData, setFormData] = useState({
+    name: '',
+    category: 'Sement & Quruq aralashmalar',
+    price: '',
+    image: '',
+    description: ''
+  });
 
   const showToast = (msg) => {
-    setStatusBanner(msg);
-    setTimeout(() => {
-      setStatusBanner((prev) => (prev === msg ? "" : prev));
-    }, 3000);
+    setToast(msg);
+    setTimeout(() => setToast(''), 3000);
   };
 
-  const resetForm = () => {
-    setEditingId(null);
-    setName("");
-    setPrice("");
-    setCategory("Quruq aralashmalar");
-    setImage("");
-    setDescription("");
-    setIsNewYearSale(true);
-    setDiscount(10);
+  const getNumericPrice = (p) => {
+    if (typeof p === 'number') return p;
+    if (typeof p === 'string') return Number(p.replace(/[^0-9.-]+/g, '')) || 0;
+    return 0;
   };
 
-  const handleLocalFileUpload = (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setImage(reader.result);
+  const stats = useMemo(() => {
+    const totalCount = products.length;
+    const totalValue = products.reduce((sum, item) => sum + getNumericPrice(item.price), 0);
+    const avgPrice = totalCount > 0 ? Math.round(totalValue / totalCount) : 0;
+    const totalSales = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+    const newOrdersCount = orders.filter((o) => o.status !== 'completed').length;
+
+    const catMap = {};
+    products.forEach((item) => {
+      const cat = getText(item.category, lang) || 'Qurilish mollari';
+      if (!catMap[cat]) {
+        catMap[cat] = { name: cat, count: 0, value: 0 };
       }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleFormSubmit = (e) => {
-    e.preventDefault();
-    const numericPrice = Math.max(0, Number(price) || 0);
-    if (!name.trim() || numericPrice <= 0) return;
-
-    const payload = {
-      name: name.trim(),
-      price: numericPrice,
-      category: category || "Quruq aralashmalar",
-      image: image.trim() || DEFAULT_FALLBACK_IMG,
-      description:
-        description.trim() ||
-        "Ibrohim_777 omboridan sertifikatlangan sifatli qurilish mahsuloti.",
-      isNewYearSale: Boolean(isNewYearSale),
-      discount: isNewYearSale ? Math.min(90, Math.max(1, Number(discount) || 10)) : 0
-    };
-
-    if (editingId) {
-      onUpdateProduct({ ...payload, id: editingId });
-      showToast(copy.msgUpdated);
-    } else {
-      onAddProduct({
-        ...payload,
-        id: `prod-${Date.now()}`
-      });
-      showToast(copy.msgAdded);
-    }
-
-    resetForm();
-  };
-
-  const handleStartEdit = (prod) => {
-    setEditingId(prod.id);
-    setName(prod.name || "");
-    setPrice(String(prod.price || ""));
-    setCategory(prod.category || "Quruq aralashmalar");
-    setImage(prod.image || "");
-    setDescription(prod.description || "");
-    setIsNewYearSale(Boolean(prod.isNewYearSale));
-    setDiscount(Number(prod.discount) || 10);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const confirmDelete = (id) => {
-    onDeleteProduct(id);
-    setPendingDeleteId(null);
-    if (editingId === id) {
-      resetForm();
-    }
-    showToast(copy.msgDeleted);
-  };
-
-  const saleCount = useMemo(
-    () => products.filter((p) => p.isNewYearSale).length,
-    [products]
-  );
-
-  const avgPrice = useMemo(() => {
-    if (!products.length) return 0;
-    const sum = products.reduce((acc, p) => acc + Number(p.price || 0), 0);
-    return Math.round(sum / products.length);
-  }, [products]);
-
-  const filteredAdminProducts = useMemo(() => {
-    const q = adminSearch.trim().toLowerCase();
-    return products.filter((item) => {
-      const catOk = adminCatFilter === "ALL" || item.category === adminCatFilter;
-      const searchOk =
-        !q ||
-        item.name.toLowerCase().includes(q) ||
-        (item.category && item.category.toLowerCase().includes(q));
-      return catOk && searchOk;
+      catMap[cat].count += 1;
+      catMap[cat].value += getNumericPrice(item.price);
     });
-  }, [products, adminSearch, adminCatFilter]);
+
+    const categories = Object.values(catMap).sort((a, b) => b.value - a.value);
+    const maxCatValue = categories.length > 0 ? Math.max(...categories.map((c) => c.value), 1) : 1;
+
+    return {
+      totalCount,
+      totalValue,
+      avgPrice,
+      totalSales,
+      newOrdersCount,
+      categories,
+      maxCatValue
+    };
+  }, [products, orders, lang]);
+
+  const openAddModal = () => {
+    setEditingItem(null);
+    setFormData({
+      name: '',
+      category: 'Sement & Quruq aralashmalar',
+      price: '',
+      image: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=600&q=80',
+      description: ''
+    });
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (product) => {
+    setEditingItem(product);
+    setFormData({
+      name: getText(product.name || product.title, lang),
+      category: getText(product.category, lang) || 'Qurilish mollari',
+      price: getNumericPrice(product.price),
+      image: product.image || product.img || '',
+      description: getText(product.description || product.desc, lang)
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleSaveProduct = (e) => {
+    e.preventDefault();
+    if (!formData.name.trim() || !formData.price) {
+      showToast('⚠️ Mahsulot nomi va narxini kiriting!');
+      return;
+    }
+
+    if (editingItem) {
+      const updated = products.map((p) =>
+        p.id === editingItem.id
+          ? {
+              ...p,
+              name: formData.name,
+              title: formData.name,
+              category: formData.category,
+              price: Number(formData.price),
+              image: formData.image,
+              img: formData.image,
+              description: formData.description,
+              desc: formData.description
+            }
+          : p
+      );
+      updateProducts(updated);
+      showToast('✅ Mahsulot yangilandi!');
+    } else {
+      const newProduct = {
+        id: Date.now(),
+        name: formData.name,
+        title: formData.name,
+        category: formData.category,
+        price: Number(formData.price),
+        image: formData.image || 'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?auto=format&fit=crop&w=600&q=80',
+        img: formData.image || 'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?auto=format&fit=crop&w=600&q=80',
+        description: formData.description,
+        desc: formData.description
+      };
+      updateProducts([newProduct, ...products]);
+      showToast('✅ Yangi mahsulot qo‘shildi!');
+    }
+
+    setIsModalOpen(false);
+  };
+
+  const handleDeleteProduct = (id) => {
+    if (window.confirm('Bu mahsulotni o‘chirmoqchimisiz?')) {
+      updateProducts(products.filter((p) => p.id !== id));
+      showToast('🗑️ Mahsulot o‘chirildi');
+    }
+  };
+
+  const handleDownloadJSON = () => {
+    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(products, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute('href', dataStr);
+    downloadAnchor.setAttribute('download', `ibrohim_777_backup_${new Date().toISOString().slice(0, 10)}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+    showToast('📥 JSON zaxira yuklandi!');
+  };
+
+  const handleRestoreDemo = () => {
+    if (window.confirm('Boshlang‘ich demo baza tiklansinmi?')) {
+      updateProducts(INITIAL_PRODUCTS || []);
+      showToast('🔄 Demo baza tiklandi!');
+    }
+  };
+
+  const handleSaveTelegram = (e) => {
+    e.preventDefault();
+    const updated = { ...tgConfig, active: Boolean(tgConfig.token && tgConfig.chatId) };
+    setTgConfig(updated);
+    localStorage.setItem('ibrohim_tg_config', JSON.stringify(updated));
+    showToast('✈️ Telegram Bot saqlandi!');
+  };
+
+  const handleTestTelegram = async () => {
+    if (!tgConfig.token || !tgConfig.chatId) {
+      showToast('⚠️ Bot Token va Chat ID kiriting!');
+      return;
+    }
+    try {
+      const text = `🏗️ *Ibrohim_777 Admin Panel*\n✅ Telegram bot ulandi!\n📦 Omborda: ${stats.totalCount} ta mahsulot`;
+      const res = await fetch(`https://api.telegram.org/bot${tgConfig.token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: tgConfig.chatId, text, parse_mode: 'Markdown' })
+      });
+      showToast(res.ok ? '✅ Test xabar yuborildi!' : '❌ Token yoki Chat ID xato');
+    } catch {
+      showToast('❌ Tarmoq xatosi');
+    }
+  };
+
+  const handleLogout = () => {
+    if (typeof setIsAdmin === 'function') setIsAdmin(false);
+    localStorage.removeItem('isAdmin');
+    navigate('/');
+  };
+
+  const filteredProducts = products.filter((p) => {
+    const title = getText(p.name || p.title, lang).toLowerCase();
+    const cat = getText(p.category, lang).toLowerCase();
+    return title.includes(searchQuery.toLowerCase()) || cat.includes(searchQuery.toLowerCase());
+  });
 
   const styles = {
     wrapper: {
-      padding: "42px 0 84px"
+      display: 'flex',
+      minHeight: '100vh',
+      backgroundColor: '#09090b',
+      color: '#f4f4f5',
+      fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+      position: 'relative',
+      overflowX: 'hidden'
     },
-    container: {
-      maxWidth: "1340px",
-      margin: "0 auto",
-      padding: "0 20px"
+    sidebar: {
+      width: '270px',
+      minWidth: '270px',
+      backgroundColor: '#111114',
+      borderRight: '1px solid #1f1f24',
+      padding: '22px 16px',
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'space-between'
     },
-    festiveBanner: {
-      padding: "28px 30px",
-      borderRadius: "24px",
-      background:
-        "linear-gradient(135deg, rgba(220, 38, 38, 0.18) 0%, rgba(16, 185, 129, 0.16) 50%, rgba(245, 158, 11, 0.18) 100%)",
-      border: "1px solid rgba(245, 158, 11, 0.45)",
-      boxShadow: theme.shadow4D,
-      marginBottom: "28px",
-      position: "relative",
-      overflow: "hidden"
+    goldBtn: {
+      width: '100%',
+      padding: '13px 16px',
+      backgroundColor: '#d4af7a',
+      color: '#12100d',
+      border: 'none',
+      borderRadius: '12px',
+      fontSize: '14px',
+      fontWeight: '700',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: '8px',
+      cursor: 'pointer',
+      marginBottom: '22px'
     },
-    statsRow: {
-      display: "grid",
-      gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-      gap: "16px",
-      marginBottom: "30px"
+    navItem: (active) => ({
+      width: '100%',
+      padding: '12px 14px',
+      borderRadius: '11px',
+      border: active ? '1px solid rgba(212, 175, 122, 0.35)' : '1px solid transparent',
+      backgroundColor: active ? 'rgba(212, 175, 122, 0.12)' : 'transparent',
+      color: active ? '#e5c391' : '#9ca3af',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      fontSize: '14px',
+      fontWeight: active ? '600' : '500',
+      cursor: 'pointer',
+      marginBottom: '6px',
+      textAlign: 'left'
+    }),
+    badge: {
+      backgroundColor: '#232329',
+      color: '#e4e4e7',
+      fontSize: '12px',
+      fontWeight: '600',
+      padding: '2px 8px',
+      borderRadius: '8px'
     },
-    statCard: {
-      padding: "18px 20px",
-      borderRadius: "18px",
-      backgroundColor: theme.bgCard,
-      border: `1px solid ${theme.borderSubtle}`,
-      boxShadow: theme.shadow4D
+    adminBox: {
+      backgroundColor: '#16161a',
+      border: '1px solid #222228',
+      borderRadius: '14px',
+      padding: '14px',
+      marginBottom: '12px',
+      display: 'flex',
+      alignItems: 'center',
+      gap: '12px'
     },
-    editorGrid: {
-      display: "grid",
-      gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-      gap: "26px",
-      marginBottom: "42px",
-      alignItems: "start"
+    shieldCircle: {
+      width: '38px',
+      height: '38px',
+      borderRadius: '10px',
+      backgroundColor: 'rgba(212, 175, 122, 0.1)',
+      border: '1px solid rgba(212, 175, 122, 0.25)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center'
     },
-    panelBox: {
-      padding: "26px",
-      borderRadius: "24px",
-      backgroundColor: theme.bgCard,
-      border: `1px solid ${theme.borderSubtle}`,
-      boxShadow: theme.shadow4D
+    bottomBtnRow: {
+      display: 'grid',
+      gridTemplateColumns: '1fr 1fr',
+      gap: '8px'
     },
-    inputStyle: {
-      width: "100%",
-      padding: "12px 15px",
-      borderRadius: "12px",
-      border: `1px solid ${theme.borderSubtle}`,
-      backgroundColor: theme.inputBg,
-      color: theme.textPrimary,
-      fontSize: "0.94rem",
-      outline: "none"
+    storeBtn: {
+      padding: '10px',
+      borderRadius: '10px',
+      backgroundColor: '#18181d',
+      border: '1px solid #27272e',
+      color: '#e4e4e7',
+      fontSize: '13px',
+      fontWeight: '500',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: '6px',
+      cursor: 'pointer'
     },
-    label: {
-      display: "block",
-      fontSize: "0.84rem",
-      fontWeight: 700,
-      color: theme.textSecondary,
-      marginBottom: "6px"
+    logoutBtn: {
+      padding: '10px',
+      borderRadius: '10px',
+      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+      border: '1px solid rgba(239, 68, 68, 0.25)',
+      color: '#f87171',
+      fontSize: '13px',
+      fontWeight: '500',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: '6px',
+      cursor: 'pointer'
     },
-    productGrid: {
-      display: "grid",
-      gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))",
-      gap: "20px",
-      marginTop: "22px"
+    main: {
+      flex: 1,
+      padding: '26px 30px',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '22px'
+    },
+    kpiGrid: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(4, 1fr)',
+      gap: '18px'
+    },
+    card: {
+      backgroundColor: '#131316',
+      border: '1px solid #1f1f25',
+      borderRadius: '16px',
+      padding: '20px 22px'
+    },
+    kpiHeader: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: '14px',
+      color: '#a1a1aa',
+      fontSize: '13px',
+      fontWeight: '500'
+    },
+    kpiIconBox: (bg, color) => ({
+      width: '34px',
+      height: '34px',
+      borderRadius: '10px',
+      backgroundColor: bg,
+      color: color,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center'
+    }),
+    kpiValue: {
+      fontSize: '28px',
+      fontWeight: '700',
+      color: '#ffffff',
+      marginBottom: '6px'
+    },
+    kpiSub: {
+      fontSize: '12px',
+      color: '#71717a'
+    },
+    contentGrid: {
+      display: 'grid',
+      gridTemplateColumns: '1.75fr 1fr',
+      gap: '20px',
+      alignItems: 'start'
+    },
+    progressTrack: {
+      width: '100%',
+      height: '8px',
+      backgroundColor: '#222228',
+      borderRadius: '999px',
+      overflow: 'hidden',
+      marginTop: '8px'
+    },
+    progressFill: (pct) => ({
+      width: `${Math.max(pct, 6)}%`,
+      height: '100%',
+      backgroundColor: '#d4af7a',
+      borderRadius: '999px'
+    }),
+    quickActionGrid: {
+      display: 'grid',
+      gridTemplateColumns: '1fr 1fr',
+      gap: '10px',
+      marginTop: '14px'
+    },
+    quickBtn: (highlight) => ({
+      padding: '12px 14px',
+      borderRadius: '11px',
+      backgroundColor: highlight ? 'rgba(212, 175, 122, 0.14)' : '#1a1a1f',
+      border: highlight ? '1px solid rgba(212, 175, 122, 0.4)' : '1px solid #26262e',
+      color: highlight ? '#e5c391' : '#e4e4e7',
+      fontSize: '13px',
+      fontWeight: '500',
+      display: 'flex',
+      alignItems: 'center',
+      gap: '8px',
+      cursor: 'pointer'
+    }),
+    modalOverlay: {
+      position: 'fixed',
+      inset: 0,
+      backgroundColor: 'rgba(0,0,0,0.75)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 1000,
+      padding: '20px'
+    },
+    modalBox: {
+      width: '100%',
+      maxWidth: '480px',
+      backgroundColor: '#141418',
+      border: '1px solid #27272f',
+      borderRadius: '18px',
+      padding: '24px'
+    },
+    input: {
+      width: '100%',
+      padding: '11px 14px',
+      borderRadius: '10px',
+      backgroundColor: '#0d0d10',
+      border: '1px solid #27272f',
+      color: '#ffffff',
+      fontSize: '14px',
+      marginTop: '6px',
+      marginBottom: '14px',
+      outline: 'none',
+      boxSizing: 'border-box'
     }
   };
 
   return (
-    <div style={styles.wrapper} className="page-enter-4d">
-      <div style={styles.container}>
-        {/* YANGI YIL BAYRAMONA ADMIN HEADER */}
-        <div style={styles.festiveBanner}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
-            <div>
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  padding: "6px 14px",
-                  borderRadius: "999px",
-                  backgroundColor: "rgba(220, 38, 38, 0.2)",
-                  border: "1px solid rgba(245, 158, 11, 0.45)",
-                  color: "#f59e0b",
-                  fontSize: "0.8rem",
-                  fontWeight: 800,
-                  marginBottom: "10px"
-                }}
-              >
-                {copy.festiveTag}
-              </div>
+    <div style={styles.wrapper}>
+      {toast && (
+        <div
+          style={{
+            position: 'fixed',
+            top: '20px',
+            right: '24px',
+            backgroundColor: '#1c1c21',
+            border: '1px solid #d4af7a',
+            color: '#f4f4f5',
+            padding: '12px 18px',
+            borderRadius: '12px',
+            fontSize: '13px',
+            fontWeight: '600',
+            zIndex: 1100
+          }}
+        >
+          {toast}
+        </div>
+      )}
 
-              <h1
-                style={{
-                  fontSize: "clamp(1.65rem, 3.2vw, 2.45rem)",
-                  fontWeight: 900,
-                  color: theme.textPrimary,
-                  marginBottom: "6px"
-                }}
-              >
-                {t.adminHeader}
-              </h1>
+      <aside style={styles.sidebar}>
+        <div>
+          <button style={styles.goldBtn} onClick={openAddModal}>
+            <Icons.Plus /> Yangi mahsulot
+          </button>
 
-              <p style={{ color: theme.textSecondary, fontSize: "0.96rem", maxWidth: "760px" }}>
-                {copy.subtitle}
-              </p>
+          <nav>
+            <button style={styles.navItem(activeTab === 'analytics')} onClick={() => setActiveTab('analytics')}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Icons.Grid /> Analitika & Umumiy
+              </span>
+            </button>
+
+            <button style={styles.navItem(activeTab === 'products')} onClick={() => setActiveTab('products')}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Icons.Box /> Mahsulotlar (CRUD)
+              </span>
+              <span style={styles.badge}>{stats.totalCount}</span>
+            </button>
+
+            <button style={styles.navItem(activeTab === 'orders')} onClick={() => setActiveTab('orders')}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Icons.Orders /> Buyurtmalar
+              </span>
+              <span style={styles.badge}>{orders.length}</span>
+            </button>
+
+            <button style={styles.navItem(activeTab === 'telegram')} onClick={() => setActiveTab('telegram')}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Icons.Send /> Telegram Bot
+              </span>
+              <span
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: tgConfig.active ? '#22c55e' : '#ef4444'
+                }}
+              />
+            </button>
+          </nav>
+        </div>
+
+        <div>
+          <div style={styles.adminBox}>
+            <div style={styles.shieldCircle}>
+              <Icons.Shield />
             </div>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: '600', color: '#fff' }}>Admin (salom)</div>
+              <div style={{ fontSize: '11px', color: '#8e8e98' }}>Super Administrator</div>
+            </div>
+          </div>
 
-            <div style={{ fontSize: "2.8rem", userSelect: "none" }}>🎄🎁❄️</div>
+          <div style={styles.bottomBtnRow}>
+            <button style={styles.storeBtn} onClick={() => navigate('/')}>
+              <Icons.ArrowLeft /> Store
+            </button>
+            <button style={styles.logoutBtn} onClick={handleLogout}>
+              <Icons.LogOut /> Chiqish
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <main style={styles.main}>
+        <div style={styles.kpiGrid}>
+          <div style={styles.card}>
+            <div style={styles.kpiHeader}>
+              <span>Jami mahsulotlar</span>
+              <div style={styles.kpiIconBox('rgba(212, 175, 122, 0.14)', '#d4af7a')}>
+                <Icons.Box />
+              </div>
+            </div>
+            <div style={styles.kpiValue}>{stats.totalCount}</div>
+            <div style={styles.kpiSub}>O‘rtacha narx: ${stats.avgPrice.toLocaleString()}</div>
+          </div>
+
+          <div style={styles.card}>
+            <div style={styles.kpiHeader}>
+              <span>Ombor qiymati</span>
+              <div style={styles.kpiIconBox('rgba(56, 189, 248, 0.14)', '#38bdf8')}>
+                <Icons.Layers />
+              </div>
+            </div>
+            <div style={styles.kpiValue}>${stats.totalValue.toLocaleString()}</div>
+            <div style={styles.kpiSub}>Sevimlilarda: {Array.isArray(favorites) ? favorites.length : 0}</div>
+          </div>
+
+          <div style={styles.card}>
+            <div style={styles.kpiHeader}>
+              <span>Kelgan buyurtmalar</span>
+              <div style={styles.kpiIconBox('rgba(168, 85, 247, 0.14)', '#c084fc')}>
+                <Icons.Orders />
+              </div>
+            </div>
+            <div style={styles.kpiValue}>{orders.length}</div>
+            <div style={styles.kpiSub}>Yangi: {stats.newOrdersCount}</div>
+          </div>
+
+          <div style={styles.card}>
+            <div style={styles.kpiHeader}>
+              <span>Umumiy savdo</span>
+              <div style={styles.kpiIconBox('rgba(34, 197, 94, 0.14)', '#4ade80')}>
+                <Icons.Dollar />
+              </div>
+            </div>
+            <div style={styles.kpiValue}>${stats.totalSales.toLocaleString()}</div>
+            <div style={styles.kpiSub}>TG Bot: {tgConfig.active ? 'Online' : 'Offline'}</div>
           </div>
         </div>
 
-        {/* Status Notification Toast */}
-        {statusBanner && (
-          <div
-            style={{
-              padding: "14px 18px",
-              borderRadius: "14px",
-              backgroundColor: "rgba(16, 185, 129, 0.16)",
-              border: "1px solid #10b981",
-              color: "#10b981",
-              fontWeight: 800,
-              fontSize: "0.94rem",
-              marginBottom: "22px"
-            }}
-          >
-            {statusBanner}
+        {activeTab === 'analytics' && (
+          <div style={styles.contentGrid}>
+            <div style={styles.card}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '22px' }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '700', color: '#fff' }}>
+                    Kategoriyalar bo‘yicha ombor qiymati ($)
+                  </h2>
+                  <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#71717a' }}>
+                    Kategoriyalar bo‘yicha taqsimot
+                  </p>
+                </div>
+                <Icons.TrendUp />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                {stats.categories.map((cat) => {
+                  const percent = Math.round((cat.value / stats.maxCatValue) * 100);
+                  return (
+                    <div key={cat.name}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
+                        <span style={{ fontWeight: '600', color: '#e4e4e7' }}>
+                          {cat.name} <span style={{ color: '#71717a', fontWeight: '400' }}>({cat.count})</span>
+                        </span>
+                        <span style={{ fontWeight: '700', color: '#d4af7a' }}>
+                          ${cat.value.toLocaleString()}
+                        </span>
+                      </div>
+                      <div style={styles.progressTrack}>
+                        <div style={styles.progressFill(percent)} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div style={styles.card}>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '700', color: '#fff' }}>Tezkor amallar</h3>
+                <div style={styles.quickActionGrid}>
+                  <button style={styles.quickBtn(true)} onClick={openAddModal}>
+                    <Icons.Plus /> Yangi mahsulot
+                  </button>
+                  <button style={styles.quickBtn(false)} onClick={() => setActiveTab('telegram')}>
+                    <Icons.Send /> Telegram Bot
+                  </button>
+                  <button style={styles.quickBtn(false)} onClick={handleDownloadJSON}>
+                    <Icons.Download /> JSON Zaxira yuklash
+                  </button>
+                  <button style={styles.quickBtn(false)} onClick={handleRestoreDemo}>
+                    <Icons.Refresh /> Demo bazani tiklash
+                  </button>
+                </div>
+              </div>
+
+              <div style={styles.card}>
+                <h3 style={{ margin: '0 0 12px', fontSize: '16px', fontWeight: '700', color: '#fff' }}>Oxirgi buyurtmalar</h3>
+                {orders.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: '13px', lineHeight: '1.6', color: '#71717a' }}>
+                    Hozircha buyurtmalar kelib tushmagan. Do‘kondan savatchaga qo‘shib sinab ko‘ring!
+                  </p>
+                ) : (
+                  orders.slice(0, 4).map((ord, idx) => (
+                    <div
+                      key={ord.id || idx}
+                      style={{
+                        padding: '10px 12px',
+                        backgroundColor: '#1a1a1f',
+                        borderRadius: '10px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        fontSize: '13px',
+                        marginBottom: '8px'
+                      }}
+                    >
+                      <span>{getText(ord.customer, lang) || 'Mijoz'}</span>
+                      <span style={{ color: '#d4af7a', fontWeight: '600' }}>${ord.total}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
           </div>
         )}
 
-        {/* KPI METRICS ROW */}
-        <div style={styles.statsRow}>
-          <div style={styles.statCard}>
-            <div style={{ fontSize: "0.82rem", color: theme.textSecondary, fontWeight: 700 }}>
-              📦 {copy.statTotal}
-            </div>
-            <div style={{ fontSize: "1.65rem", fontWeight: 900, color: "#f59e0b", marginTop: "4px" }}>
-              {products.length}
-            </div>
-          </div>
-
-          <div style={styles.statCard}>
-            <div style={{ fontSize: "0.82rem", color: theme.textSecondary, fontWeight: 700 }}>
-              🎄 {copy.statSale}
-            </div>
-            <div style={{ fontSize: "1.65rem", fontWeight: 900, color: "#ef4444", marginTop: "4px" }}>
-              {saleCount}
-            </div>
-          </div>
-
-          <div style={styles.statCard}>
-            <div style={{ fontSize: "0.82rem", color: theme.textSecondary, fontWeight: 700 }}>
-              💰 {copy.statAvg}
-            </div>
-            <div style={{ fontSize: "1.5rem", fontWeight: 900, color: theme.textPrimary, marginTop: "4px" }}>
-              {avgPrice.toLocaleString()} {t.currency}
-            </div>
-          </div>
-
-          <div style={styles.statCard}>
-            <div style={{ fontSize: "0.82rem", color: theme.textSecondary, fontWeight: 700 }}>
-              ⚡ {copy.statStatus}
-            </div>
-            <div style={{ fontSize: "1.15rem", fontWeight: 900, color: "#10b981", marginTop: "8px" }}>
-              ● {copy.statOnline}
-            </div>
-          </div>
-        </div>
-
-        {/* CRUD FORM + LIVE 4D PREVIEW */}
-        <div style={styles.editorGrid}>
-          {/* Left: Add / Edit Form */}
-          <div style={styles.panelBox}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "18px", gap: "10px" }}>
-              <h2 style={{ fontSize: "1.3rem", fontWeight: 900, color: theme.textPrimary }}>
-                {editingId ? `✏️ ${t.editProduct}` : `🎅 ${t.addProduct}`}
-              </h2>
-              {editingId && (
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  style={{
-                    padding: "6px 12px",
-                    borderRadius: "8px",
-                    border: "1px solid #ef4444",
-                    background: "rgba(239, 68, 68, 0.14)",
-                    color: "#ef4444",
-                    fontWeight: 700,
-                    fontSize: "0.8rem",
-                    cursor: "pointer"
-                  }}
-                >
-                  ✕ {t.cancelEdit}
-                </button>
-              )}
-            </div>
-
-            <form onSubmit={handleFormSubmit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              <div>
-                <label style={styles.label}>{t.prodName} *</label>
+        {activeTab === 'products' && (
+          <div style={styles.card}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', gap: '12px', flexWrap: 'wrap' }}>
+              <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '700' }}>Mahsulotlar (CRUD)</h2>
+              <div style={{ display: 'flex', gap: '10px' }}>
                 <input
                   type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder={copy.namePlaceholder}
-                  style={styles.inputStyle}
+                  placeholder="Qidirish..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: '10px',
+                    backgroundColor: '#0d0d10',
+                    border: '1px solid #27272f',
+                    color: '#fff',
+                    fontSize: '13px',
+                    width: '240px',
+                    outline: 'none'
+                  }}
                 />
+                <button
+                  onClick={openAddModal}
+                  style={{
+                    padding: '10px 16px',
+                    borderRadius: '10px',
+                    backgroundColor: '#d4af7a',
+                    color: '#12100d',
+                    border: 'none',
+                    fontWeight: '700',
+                    fontSize: '13px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  + Qo‘shish
+                </button>
               </div>
+            </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "12px" }}>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #222228', color: '#71717a', fontSize: '12px' }}>
+                    <th style={{ padding: '12px' }}>Rasm</th>
+                    <th style={{ padding: '12px' }}>Mahsulot nomi</th>
+                    <th style={{ padding: '12px' }}>Kategoriya</th>
+                    <th style={{ padding: '12px' }}>Narxi</th>
+                    <th style={{ padding: '12px', textAlign: 'right' }}>Amallar</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredProducts.map((item) => (
+                    <tr key={item.id} style={{ borderBottom: '1px solid #1a1a20' }}>
+                      <td style={{ padding: '12px' }}>
+                        <img
+                          src={item.image || item.img}
+                          alt={getText(item.name || item.title, lang)}
+                          style={{ width: '46px', height: '46px', borderRadius: '10px', objectFit: 'cover', backgroundColor: '#222' }}
+                        />
+                      </td>
+                      <td style={{ padding: '12px', fontWeight: '600', color: '#f4f4f5' }}>
+                        {getText(item.name || item.title, lang)}
+                      </td>
+                      <td style={{ padding: '12px', color: '#a1a1aa' }}>
+                        <span style={{ backgroundColor: '#1d1d24', padding: '4px 10px', borderRadius: '8px', fontSize: '12px' }}>
+                          {getText(item.category, lang) || 'Qurilish mollari'}
+                        </span>
+                      </td>
+                      <td style={{ padding: '12px', fontWeight: '700', color: '#d4af7a' }}>
+                        ${getNumericPrice(item.price).toLocaleString()}
+                      </td>
+                      <td style={{ padding: '12px', textAlign: 'right' }}>
+                        <button
+                          onClick={() => openEditModal(item)}
+                          style={{
+                            padding: '7px 10px',
+                            borderRadius: '8px',
+                            backgroundColor: '#1f1f26',
+                            border: '1px solid #2e2e38',
+                            color: '#e4e4e7',
+                            cursor: 'pointer',
+                            marginRight: '8px'
+                          }}
+                        >
+                          <Icons.Edit />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteProduct(item.id)}
+                          style={{
+                            padding: '7px 10px',
+                            borderRadius: '8px',
+                            backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                            border: '1px solid rgba(239, 68, 68, 0.28)',
+                            color: '#f87171',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <Icons.Trash />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'orders' && (
+          <div style={styles.card}>
+            <h2 style={{ margin: '0 0 12px', fontSize: '18px', fontWeight: '700' }}>Buyurtmalar ({orders.length})</h2>
+            {orders.length === 0 ? (
+              <p style={{ color: '#71717a', fontSize: '14px' }}>Hozircha buyurtmalar kelib tushmagan.</p>
+            ) : (
+              orders.map((o, i) => (
+                <div key={o.id || i} style={{ padding: '14px', backgroundColor: '#19191e', borderRadius: '12px', marginBottom: '10px', display: 'flex', justifyContent: 'space-between' }}>
+                  <span>{getText(o.customer, lang) || 'Buyurtmachi'}</span>
+                  <span style={{ fontWeight: '700', color: '#d4af7a' }}>${o.total}</span>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {activeTab === 'telegram' && (
+          <div style={{ ...styles.card, maxWidth: '520px' }}>
+            <h2 style={{ margin: '0 0 14px', fontSize: '18px', fontWeight: '700' }}>Telegram Bot</h2>
+            <form onSubmit={handleSaveTelegram}>
+              <label style={{ fontSize: '13px', color: '#a1a1aa' }}>Bot Token</label>
+              <input
+                type="text"
+                placeholder="7123456789:AAH..."
+                value={tgConfig.token}
+                onChange={(e) => setTgConfig({ ...tgConfig, token: e.target.value })}
+                style={styles.input}
+              />
+              <label style={{ fontSize: '13px', color: '#a1a1aa' }}>Chat ID</label>
+              <input
+                type="text"
+                placeholder="123456789"
+                value={tgConfig.chatId}
+                onChange={(e) => setTgConfig({ ...tgConfig, chatId: e.target.value })}
+                style={styles.input}
+              />
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  type="submit"
+                  style={{
+                    padding: '11px 18px',
+                    borderRadius: '10px',
+                    backgroundColor: '#d4af7a',
+                    color: '#12100d',
+                    border: 'none',
+                    fontWeight: '700',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Saqlash
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTestTelegram}
+                  style={{
+                    padding: '11px 18px',
+                    borderRadius: '10px',
+                    backgroundColor: '#1f1f26',
+                    border: '1px solid #2e2e38',
+                    color: '#e4e4e7',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Test yuborish
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </main>
+
+      {isModalOpen && (
+        <div style={styles.modalOverlay} onClick={() => setIsModalOpen(false)}>
+          <div style={styles.modalBox} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 16px', fontSize: '18px', fontWeight: '700', color: '#fff' }}>
+              {editingItem ? 'Mahsulotni tahrirlash' : 'Yangi mahsulot'}
+            </h3>
+            <form onSubmit={handleSaveProduct}>
+              <label style={{ fontSize: '12px', color: '#a1a1aa' }}>Mahsulot nomi *</label>
+              <input
+                type="text"
+                required
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                style={styles.input}
+              />
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={styles.label}>{t.prodPrice} *</label>
+                  <label style={{ fontSize: '12px', color: '#a1a1aa' }}>Kategoriya</label>
+                  <input
+                    type="text"
+                    value={formData.category}
+                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                    style={styles.input}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '12px', color: '#a1a1aa' }}>Narxi ($) *</label>
                   <input
                     type="number"
                     required
                     min="1"
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                    placeholder={copy.pricePlaceholder}
-                    style={styles.inputStyle}
+                    value={formData.price}
+                    onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                    style={styles.input}
                   />
                 </div>
-
-                <div>
-                  <label style={styles.label}>{t.prodCat}</label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    style={{ ...styles.inputStyle, cursor: "pointer", fontWeight: 600 }}
-                  >
-                    {categoryOptions.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
               </div>
 
-              {/* Image URL + Local File Upload */}
-              <div>
-                <label style={styles.label}>{copy.imgLabel}</label>
-                <input
-                  type="text"
-                  value={image}
-                  onChange={(e) => setImage(e.target.value)}
-                  placeholder={copy.imgPlaceholder}
-                  style={styles.inputStyle}
-                />
+              <label style={{ fontSize: '12px', color: '#a1a1aa' }}>Rasm URL</label>
+              <input
+                type="text"
+                value={formData.image}
+                onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                style={styles.input}
+              />
 
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px" }}>
-                  <label
-                    style={{
-                      padding: "7px 12px",
-                      borderRadius: "9px",
-                      backgroundColor: "rgba(16, 185, 129, 0.16)",
-                      border: "1px solid rgba(16, 185, 129, 0.4)",
-                      color: "#10b981",
-                      fontSize: "0.78rem",
-                      fontWeight: 800,
-                      cursor: "pointer"
-                    }}
-                  >
-                    {copy.uploadLocalBtn}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleLocalFileUpload}
-                      style={{ display: "none" }}
-                    />
-                  </label>
+              <label style={{ fontSize: '12px', color: '#a1a1aa' }}>Tavsif</label>
+              <textarea
+                rows="3"
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                style={{ ...styles.input, resize: 'none' }}
+              />
 
-                  <span style={{ fontSize: "0.76rem", color: theme.textSecondary, fontWeight: 700 }}>
-                    {copy.quickSamples}
-                  </span>
-                  {QUICK_SAMPLE_IMAGES.map((sample) => (
-                    <button
-                      key={sample.label}
-                      type="button"
-                      onClick={() => setImage(sample.url)}
-                      style={{
-                        padding: "5px 9px",
-                        borderRadius: "7px",
-                        border: `1px solid ${theme.borderSubtle}`,
-                        backgroundColor: theme.inputBg,
-                        color: theme.textPrimary,
-                        fontSize: "0.74rem",
-                        fontWeight: 700,
-                        cursor: "pointer"
-                      }}
-                    >
-                      {sample.label}
-                    </button>
-                  ))}
-                </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  style={{
+                    padding: '10px 16px',
+                    borderRadius: '10px',
+                    backgroundColor: '#1f1f26',
+                    border: '1px solid #2e2e38',
+                    color: '#a1a1aa',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Bekor qilish
+                </button>
+                <button
+                  type="submit"
+                  style={{
+                    padding: '10px 20px',
+                    borderRadius: '10px',
+                    backgroundColor: '#d4af7a',
+                    border: 'none',
+                    color: '#12100d',
+                    fontWeight: '700',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Saqlash
+                </button>
               </div>
-
-              {/* New Year Sale Controls */}
-              <div
-                style={{
-                  padding: "12px 14px",
-                  borderRadius: "12px",
-                  backgroundColor: theme.inputBg,
-                  border: `1px solid ${theme.borderSubtle}`,
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "10px"
-                }}
-              >
-                <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontWeight: 700, fontSize: "0.88rem" }}>
-                  <input
-                    type="checkbox"
-                    checked={isNewYearSale}
-                    onChange={(e) => setIsNewYearSale(e.target.checked)}
-                    style={{ width: "17px", height: "17px", accentColor: "#dc2626" }}
-                  />
-                  <span>{copy.saleToggle}</span>
-                </label>
-
-                {isNewYearSale && (
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ fontSize: "0.8rem", color: theme.textSecondary, fontWeight: 700 }}>
-                      {copy.discountLabel}:
-                    </span>
-                    <input
-                      type="number"
-                      min="1"
-                      max="90"
-                      value={discount}
-                      onChange={(e) => setDiscount(e.target.value)}
-                      style={{
-                        width: "68px",
-                        padding: "6px 8px",
-                        borderRadius: "8px",
-                        border: `1px solid ${theme.borderSubtle}`,
-                        backgroundColor: theme.bgSecondary,
-                        color: theme.textPrimary,
-                        fontWeight: 800,
-                        textAlign: "center"
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label style={styles.label}>{t.prodDesc}</label>
-                <textarea
-                  rows="3"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder={copy.descPlaceholder}
-                  style={{ ...styles.inputStyle, resize: "vertical", fontFamily: "inherit" }}
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="btn-4d"
-                style={{
-                  marginTop: "6px",
-                  padding: "14px",
-                  borderRadius: "13px",
-                  border: "none",
-                  background: editingId
-                    ? "linear-gradient(135deg, #10b981, #059669)"
-                    : "linear-gradient(135deg, #f59e0b, #dc2626)",
-                  color: "#ffffff",
-                  fontWeight: 800,
-                  fontSize: "0.98rem",
-                  boxShadow: "0 10px 24px -6px rgba(220, 38, 38, 0.45)"
-                }}
-              >
-                {editingId ? copy.updateSubmitBtn : copy.addSubmitBtn}
-              </button>
             </form>
           </div>
-
-          {/* Right: Live 4D Preview Card */}
-          <div style={styles.panelBox}>
-            <h3 style={{ fontSize: "1.2rem", fontWeight: 900, marginBottom: "4px", color: theme.textPrimary }}>
-              {copy.previewTitle}
-            </h3>
-            <p style={{ fontSize: "0.84rem", color: theme.textSecondary, marginBottom: "18px" }}>
-              {copy.previewHint}
-            </p>
-
-            <div
-              className="card-4d"
-              style={{
-                maxWidth: "360px",
-                margin: "0 auto",
-                borderRadius: "20px",
-                backgroundColor: theme.bgSecondary,
-                border: "1px solid rgba(245, 158, 11, 0.45)",
-                boxShadow: theme.shadow4D,
-                overflow: "hidden"
-              }}
-            >
-              <div style={{ position: "relative", height: "205px", backgroundColor: theme.inputBg }}>
-                <img
-                  src={image.trim() || DEFAULT_FALLBACK_IMG}
-                  alt="Preview"
-                  onError={(e) => {
-                    e.currentTarget.src = DEFAULT_FALLBACK_IMG;
-                  }}
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                />
-
-                <span
-                  style={{
-                    position: "absolute",
-                    top: "12px",
-                    left: "12px",
-                    padding: "5px 11px",
-                    borderRadius: "999px",
-                    backgroundColor: "rgba(15, 23, 42, 0.78)",
-                    color: "#fff",
-                    fontSize: "0.74rem",
-                    fontWeight: 700
-                  }}
-                >
-                  {category}
-                </span>
-
-                {isNewYearSale && Number(discount) > 0 && (
-                  <span
-                    style={{
-                      position: "absolute",
-                      bottom: "12px",
-                      left: "12px",
-                      padding: "4px 10px",
-                      borderRadius: "8px",
-                      background: "linear-gradient(135deg, #dc2626, #f59e0b)",
-                      color: "#fff",
-                      fontSize: "0.75rem",
-                      fontWeight: 800
-                    }}
-                  >
-                    🎄 -{discount}%
-                  </span>
-                )}
-              </div>
-
-              <div style={{ padding: "18px" }}>
-                <h4 style={{ fontSize: "1.06rem", fontWeight: 800, marginBottom: "8px", color: theme.textPrimary }}>
-                  {name.trim() || t.prodName}
-                </h4>
-                <p style={{ fontSize: "0.85rem", color: theme.textSecondary, lineHeight: 1.5, marginBottom: "14px" }}>
-                  {description.trim() || copy.descPlaceholder}
-                </p>
-                <div
-                  style={{
-                    paddingTop: "12px",
-                    borderTop: `1px solid ${theme.borderSubtle}`,
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center"
-                  }}
-                >
-                  <span style={{ fontSize: "1.14rem", fontWeight: 900, color: "#f59e0b" }}>
-                    {(Number(price) || 0).toLocaleString()} {t.currency}
-                  </span>
-                  <span
-                    style={{
-                      padding: "7px 14px",
-                      borderRadius: "10px",
-                      background: "linear-gradient(135deg, #f59e0b, #dc2626)",
-                      color: "#fff",
-                      fontSize: "0.8rem",
-                      fontWeight: 800
-                    }}
-                  >
-                    🛒 {t.addToCart}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
-
-        {/* EXISTING PRODUCTS MANAGEMENT LIST */}
-        <div style={styles.panelBox}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: "14px",
-              marginBottom: "18px"
-            }}
-          >
-            <h2 style={{ fontSize: "1.38rem", fontWeight: 900, color: theme.textPrimary }}>
-              {copy.inventoryTitle} ({filteredAdminProducts.length})
-            </h2>
-
-            <button
-              type="button"
-              onClick={() => {
-                onResetProducts();
-                resetForm();
-                showToast(copy.msgReset);
-              }}
-              className="btn-4d"
-              style={{
-                padding: "9px 15px",
-                borderRadius: "10px",
-                border: `1px solid ${theme.borderSubtle}`,
-                backgroundColor: theme.inputBg,
-                color: theme.textSecondary,
-                fontWeight: 700,
-                fontSize: "0.82rem"
-              }}
-            >
-              {copy.resetDbBtn}
-            </button>
-          </div>
-
-          {/* Search & Category Filter inside Admin */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-              gap: "12px"
-            }}
-          >
-            <input
-              type="text"
-              value={adminSearch}
-              onChange={(e) => setAdminSearch(e.target.value)}
-              placeholder={`🔍 ${copy.searchAdminPlaceholder}`}
-              style={styles.inputStyle}
-            />
-
-            <select
-              value={adminCatFilter}
-              onChange={(e) => setAdminCatFilter(e.target.value)}
-              style={{ ...styles.inputStyle, cursor: "pointer", fontWeight: 600 }}
-            >
-              <option value="ALL">{t.allCategories}</option>
-              {categoryOptions.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {filteredAdminProducts.length === 0 ? (
-            <p style={{ textAlign: "center", color: theme.textSecondary, padding: "36px 0" }}>
-              {copy.noItems}
-            </p>
-          ) : (
-            <div style={styles.productGrid}>
-              {filteredAdminProducts.map((item) => {
-                const isConfirmingDel = pendingDeleteId === item.id;
-                return (
-                  <div
-                    key={item.id}
-                    style={{
-                      borderRadius: "18px",
-                      backgroundColor: theme.bgSecondary,
-                      border:
-                        editingId === item.id
-                          ? "2px solid #10b981"
-                          : `1px solid ${theme.borderSubtle}`,
-                      overflow: "hidden",
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "space-between"
-                    }}
-                  >
-                    <div>
-                      <div style={{ position: "relative", height: "165px", backgroundColor: theme.inputBg }}>
-                        <img
-                          src={item.image || DEFAULT_FALLBACK_IMG}
-                          alt={item.name}
-                          onError={(e) => {
-                            e.currentTarget.src = DEFAULT_FALLBACK_IMG;
-                          }}
-                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                        />
-                        <span
-                          style={{
-                            position: "absolute",
-                            top: "10px",
-                            left: "10px",
-                            padding: "4px 10px",
-                            borderRadius: "999px",
-                            backgroundColor: "rgba(15, 23, 42, 0.78)",
-                            color: "#fff",
-                            fontSize: "0.72rem",
-                            fontWeight: 700
-                          }}
-                        >
-                          {item.category}
-                        </span>
-                      </div>
-
-                      <div style={{ padding: "14px" }}>
-                        <h4 style={{ fontSize: "1rem", fontWeight: 800, marginBottom: "6px", color: theme.textPrimary }}>
-                          {item.name}
-                        </h4>
-                        <div style={{ fontSize: "1.05rem", fontWeight: 900, color: "#f59e0b", marginBottom: "6px" }}>
-                          {Number(item.price).toLocaleString()} {t.currency}
-                        </div>
-                        <p
-                          style={{
-                            fontSize: "0.82rem",
-                            color: theme.textSecondary,
-                            lineHeight: 1.45,
-                            display: "-webkit-box",
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: "vertical",
-                            overflow: "hidden"
-                          }}
-                        >
-                          {item.description}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        padding: "12px 14px",
-                        borderTop: `1px solid ${theme.borderSubtle}`,
-                        backgroundColor: theme.inputBg
-                      }}
-                    >
-                      {!isConfirmingDel ? (
-                        <div style={{ display: "flex", gap: "8px" }}>
-                          <button
-                            type="button"
-                            onClick={() => handleStartEdit(item)}
-                            className="btn-4d"
-                            style={{
-                              flex: 1,
-                              padding: "9px 10px",
-                              borderRadius: "10px",
-                              border: "none",
-                              backgroundColor: "#f59e0b",
-                              color: "#ffffff",
-                              fontWeight: 800,
-                              fontSize: "0.82rem"
-                            }}
-                          >
-                            ✏️ {copy.editBtn}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setPendingDeleteId(item.id)}
-                            className="btn-4d"
-                            style={{
-                              flex: 1,
-                              padding: "9px 10px",
-                              borderRadius: "10px",
-                              border: "none",
-                              backgroundColor: "#dc2626",
-                              color: "#ffffff",
-                              fontWeight: 800,
-                              fontSize: "0.82rem"
-                            }}
-                          >
-                            🗑️ {copy.deleteBtn}
-                          </button>
-                        </div>
-                      ) : (
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>
-                          <span style={{ fontSize: "0.78rem", fontWeight: 800, color: "#ef4444" }}>
-                            {copy.confirmDelText}
-                          </span>
-                          <div style={{ display: "flex", gap: "6px" }}>
-                            <button
-                              type="button"
-                              onClick={() => confirmDelete(item.id)}
-                              style={{
-                                padding: "6px 10px",
-                                borderRadius: "8px",
-                                border: "none",
-                                backgroundColor: "#dc2626",
-                                color: "#fff",
-                                fontWeight: 800,
-                                fontSize: "0.76rem",
-                                cursor: "pointer"
-                              }}
-                            >
-                              {copy.yesDel}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPendingDeleteId(null)}
-                              style={{
-                                padding: "6px 10px",
-                                borderRadius: "8px",
-                                border: `1px solid ${theme.borderSubtle}`,
-                                backgroundColor: theme.bgSecondary,
-                                color: theme.textPrimary,
-                                fontWeight: 700,
-                                fontSize: "0.76rem",
-                                cursor: "pointer"
-                              }}
-                            >
-                              {copy.noDel}
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+      )}
     </div>
   );
-};
-
-export default AdminPanel;
+}
